@@ -15,7 +15,6 @@ from datetime import datetime
 import logging
 import logging.handlers
 import multiprocessing as mp
-import time
 
 #-------------------------------------------------------------------------------------------#
 
@@ -39,6 +38,7 @@ class TobiasLogger(logging.Logger):
 	def __init__(self, tool_name="TOBIAS", level=3, queue=None):
 
 		self.tool_name = tool_name		#name of tool within TOBIAS
+		self.verbosity = level
 		logging.Logger.__init__(self, self.tool_name)
 
 		if level == 0:
@@ -126,7 +126,9 @@ class TobiasLogger(logging.Logger):
 
 		self.debug("Starting logger queue for multiprocessing")
 		self.queue = mp.Manager().Queue()
-		self.listener = mp.Process(target=self.main_logger_process)
+		# A bound method would require pickling the logger under spawn (macOS).
+		self.listener = mp.Process(target=self.main_logger_process,
+		                           args=(self.tool_name, self.verbosity, self.queue))
 		self.listener.start()
 		
 
@@ -135,26 +137,25 @@ class TobiasLogger(logging.Logger):
 
 		self.debug("Waiting for listener to finish")
 		self.queue.put(None)
-		while self.listener.exitcode != 0:
-			self.debug("Listener exitcode is: {0}. Waiting for exitcode = 0.".format(self.listener.exitcode))
-			time.sleep(0.1)
-
-		self.debug("Joining listener")
 		self.listener.join()
+		if self.listener.exitcode != 0:
+			raise RuntimeError("Log listener exited with code {0}".format(self.listener.exitcode))
 
 
-	def main_logger_process(self):
+	@staticmethod
+	def main_logger_process(tool_name, verbosity, queue):
 
-		self.debug("Started main logger process")
+		logger = TobiasLogger(tool_name, verbosity)
+		logger.debug("Started main logger process")
 		while True:
 			try:
-				record = self.queue.get()
+				record = queue.get()
 				if record is None:
 					break
-				self.handle(record) 	#this logger is coming from the main process
+				logger.handle(record) 	#this logger is coming from the main process
 
 			except EOFError:
-				self.error("Multiprocessing logger lost connection to queue - probably due to an error raised from a child process.")
+				logger.error("Multiprocessing logger lost connection to queue - probably due to an error raised from a child process.")
 				break
 
 		return(1)

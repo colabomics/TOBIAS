@@ -53,6 +53,7 @@ def main():
 	all_parser_info = {"Tools for footprinting analysis":
 							{
 							"ATACorrect":{"help":"Correct reads with regards to Tn5 sequence bias", "add_arguments": add_atacorrect_arguments, "function": "tobias.tools.atacorrect.run_atacorrect"},
+							"ACCESSCorrect":{"help":"Correct ACCESS-ATAC edit counts for DddSs sequence bias", "add_arguments": add_accesscorrect_arguments, "function": "tobias.tools.accesscorrect.run_accesscorrect"},
 							"ScoreBigwig":{"help":"Calculate scores such as footprints from cutsites", "add_arguments": add_scorebigwig_arguments, "function": "tobias.tools.score_bigwig.run_scorebigwig", "replaces":"FootprintScores"},
 							"BINDetect":{"help":"Detect TF binding from footprints and motifs", "add_arguments": add_bindetect_arguments, "function": "tobias.tools.bindetect.run_bindetect"},
 							},

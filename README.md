@@ -68,6 +68,7 @@ Output files:
 Overview and command-line examples
 -------------
 
+* [ACCESSCorrect](#access-atac-edit-counts): Correct DddSs editing signal from ACCESS-ATAC
 * [ATACorrect](https://github.com/loosolab/TOBIAS/wiki/ATACorrect): Bias correction of ATAC-seq reads in open chromatin
 * [ScoreBigwig](https://github.com/loosolab/TOBIAS/wiki/ScoreBigwig): Calculate footprint scores from corrected cutsites
 * [BINDetect](https://github.com/loosolab/TOBIAS/wiki/BINDetect): Estimation of differentially bound motifs based on scores, sequence and motifs
@@ -80,6 +81,60 @@ Overview and command-line examples
 * [FilterFragments](https://github.com/loosolab/TOBIAS/wiki/Additional): Filter fragments from a .bam-file using a .bed-file of regions
 * [Additional utility tools](https://github.com/loosolab/TOBIAS/wiki/Additional)
 
+
+ACCESS-ATAC edit counts
+-----------------------
+
+The `ACCESS-ATAC` branch adds `ACCESSCorrect`. Install this checkout with
+`python -m pip install -e .` in a fresh environment. Use one combined bigWig
+of raw C→T and G→A edit counts at their original genomic positions. Counts
+must be nonnegative integers. Use unshifted, unextended, unsmoothed events,
+a matching 0-based half-open peak BED, and preferably an indexed reference FASTA.
+
+```bash
+TOBIAS ACCESSCorrect --signal edits.bw --peaks peaks.bed --genome genome.fa \
+    --outdir access --prefix sample --cores 4
+TOBIAS ScoreBigwig --signal access/sample_corrected.bw --regions peaks.bed \
+    --output access/sample_footprints.bw --cores 4
+TOBIAS BINDetect --signals access/sample_footprints.bw --peaks peaks.bed \
+    --genome genome.fa --motifs motifs.jaspar --outdir access/binding --cores 4
+```
+
+For a Tn5 comparison, run `ATACorrect` on the corresponding BAM and keep
+the BED and downstream settings identical. `ScoreBigwig` still uses the
+original TOBIAS scoring algorithm and width defaults. To examine narrower
+footprints, set `--fp-min`, `--fp-max`, `--flank-min` and `--flank-max`
+explicitly. The resulting track contains continuous footprint scores.
+
+### How the correction works
+
+* With `--genome`, C and reverse-complemented G contexts contribute to a
+  shared cytosine-centred TOBIAS sequence matrix (DWM by default, PWM via
+  `--score-mat PWM`). The starting context is ±3 bp. For each training
+  interval and strand, observed contexts are weighted by edit count. The
+  background distributes the same total across all eligible contexts,
+  including cytosines with zero edits. Training uses merged peaks by default.
+  Use `--regions-in background.bed` to learn from other measured regions.
+  Peak-derived weights can reflect both enzyme preferences and biology.
+* Matrix log2 enrichment is converted to a positive weight. Incomplete
+  contexts get unit weight at editable bases. A/T and ambiguous bases
+  get zero weight. Positive counts outside C/G trigger an error. Each
+  strand's local edit total is distributed in proportion to its weights
+  over a sliding 100 bp window (`--window`). Positive residuals are
+  rescaled as in ATACorrect. Negative residuals indicate depletion.
+* Omitting `--genome` runs a local background subtraction with uniform
+  weights across bases. This baseline cannot correct sequence bias.
+  Unrecorded positions default to zero edits. Use `--missing mask` when
+  unrecorded positions are unmeasured and all measured zeroes are stored.
+  Explicit zeroes always contribute to the background at eligible sites.
+  A count track alone cannot distinguish lack of coverage from lack of editing.
+
+The output tracks are `_uncorrected.bw`, `_bias.bw` (relative weights),
+`_expected.bw` and `_corrected.bw`. The default output extends 100 bp
+on both sides of each peak. Count tracks are scaled to 10 million observed
+edits in the union of unextended peaks. Use `--norm-off` for count units,
+`--split-strands` for separate forward and reverse tracks, or `--track-off`
+to omit tracks. The combined corrected track is the input to `ScoreBigwig`.
 
 Pipelines
 ----------------

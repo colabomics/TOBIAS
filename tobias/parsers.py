@@ -63,6 +63,42 @@ def add_atacorrect_arguments(parser):
 	return(parser)
 
 #--------------------------------------------------------------------------------------------------------#
+def add_accesscorrect_arguments(parser):
+	parser.formatter_class = lambda prog: argparse.RawDescriptionHelpFormatter(prog, max_help_position=35, width=90)
+	description = (
+		"ACCESSCorrect calculates signed editing residuals for TOBIAS ScoreBigwig. "
+		"Supply a reference FASTA to estimate DddSs sequence bias on C/G sites. "
+		"Without a FASTA, only a local count background is subtracted.\n\n"
+		"Usage: TOBIAS ACCESSCorrect --signal edits.bw --peaks peaks.bed --genome genome.fa\n\n"
+		"Output: <prefix>_{uncorrected,bias,expected,corrected}.bw"
+	)
+	parser.description = format_help_description("ACCESSCorrect", description)
+	required = parser.add_argument_group("Required arguments")
+	required.add_argument("-s", "--signal", "--counts", required=True, metavar="<bigwig>",
+		help="Per-base C-to-T and G-to-A edit counts, combined on reference coordinates")
+	required.add_argument("-p", "--peaks", "--regions", required=True, metavar="<bed>",
+		help="Peak regions for normalization and output")
+	options = parser.add_argument_group("Correction arguments")
+	options.add_argument("-g", "--genome", metavar="<fasta>", help="Matching indexed reference FASTA (recommended)")
+	options.add_argument("--regions-in", metavar="<bed>", help="Regions for learning sequence bias (default: peaks)")
+	options.add_argument("--score-mat", choices=["DWM", "PWM"], default="DWM", help="Sequence model (default: DWM)")
+	options.add_argument("--k-flank", type=int, default=3, help="Context on each side of a cytosine (default: 3 bp)")
+	options.add_argument("--window", type=int, default=100, help="Local background width in bp (default: 100)")
+	options.add_argument("--extend", type=int, default=100, help="Extend output on each side of peaks (default: 100 bp)")
+	options.add_argument("--missing", choices=["zero", "mask"], default="zero",
+		help="Treat omitted positions as zero edits or exclude them from the background (default: zero)")
+	options.add_argument("--norm-off", action="store_true", help="Keep count units instead of scaling to 10 million edits in peaks")
+	options.add_argument("--split-strands", action="store_true", help="Write separate C and G tracks (requires --genome)")
+	options.add_argument("--track-off", nargs="+", default=[], choices=["uncorrected", "bias", "expected", "corrected"],
+		help="Skip writing selected tracks")
+	runargs = parser.add_argument_group("Run arguments")
+	runargs.add_argument("--prefix", help="Output prefix (default: input bigWig stem)")
+	runargs.add_argument("--outdir", default=".", help="Output directory (default: current directory)")
+	runargs.add_argument("--cores", type=int, default=1, help="Number of workers (default: 1)")
+	add_logger_args(runargs)
+	return parser
+
+#--------------------------------------------------------------------------------------------------------#
 def add_scorebigwig_arguments(parser):
 
 	parser.formatter_class = lambda prog: argparse.RawDescriptionHelpFormatter(prog, max_help_position=40, width=90)
@@ -76,7 +112,7 @@ def add_scorebigwig_arguments(parser):
 
 	#Required arguments
 	required = parser.add_argument_group('Required arguments')
-	required.add_argument('-s', '--signal', metavar="<bigwig>", help="A .bw file of ATAC-seq cutsite signal")
+	required.add_argument('-s', '--signal', metavar="<bigwig>", help="A .bw file of ATACorrect or ACCESSCorrect signal")
 	required.add_argument('-o', '--output', metavar="<bigwig>", help="Full path to output bigwig")			
 	required.add_argument('-r', '--regions', metavar="<bed>", help="Genomic regions to run footprinting within")
 
